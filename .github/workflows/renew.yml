@@ -60,17 +60,15 @@ jobs:
       run: |
         git config user.name "github-actions[bot]"
         git config user.email "github-actions[bot]@users.noreply.github.com"
-        stamp=$(TZ=Asia/Shanghai date +'%Y-%m-%d %H:%M:%S')
-        # 先回写 time.txt / expiry.txt（默认 token 即可推送）
-        echo "$stamp" > time.txt
-        git add time.txt
+        # 先回写 expiry.txt（默认 token 即可推送）。每次续期到期日都会变，
+        # 这个提交本身就是仓库活动，足够保活 schedule，不再需要 time.txt
         if [ -f expiry.txt ]; then
           git add expiry.txt
         fi
         if git diff --cached --quiet; then
-          echo "No need to commit"
+          echo "expiry.txt 无变化，无需提交"
         else
-          git commit -m "⏱️ Auto Update by Github Actions $stamp"
+          git commit -m "📅 更新到期日 $(cat expiry.txt)"
           git push origin main
         fi
         # 再把 cron 改写到「到期前一天」单独推送：
