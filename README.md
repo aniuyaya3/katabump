@@ -15,6 +15,7 @@
 | NODE_LINK          | ❌ 可选  | 代理链接，如 vless:// vmess:// tuic:// hysteria2:// anttls:// socks5://|
 | TG_BOT_TOKEN       | ❌ 可选  | Telegram Bot Token（用于发送通知）                     |
 | TG_CHAT_ID         | ❌ 可选  | Telegram Chat ID（接收通知的用户或群组 ID）              |
+| GH_PAT             | ✅ 必填  | GitHub 个人访问令牌（Fine-grained，选本仓库，Contents 与 Workflows 均给 Read and write），用于自动把 cron 改写到到期前一天；默认 GITHUB_TOKEN 无权修改 workflow 文件 |
 
 ━━━━━━━━━━━━━━━━━━━━━━
 ### 代理格式（确认在v2rayN里使用正常的节点）
@@ -31,4 +32,4 @@
 
 ### 注意事项
 - 尽量添加一个干净的节点，以免过不了cf盾
-- cron时间根据自己的服务到期时间的前一天来修改
+- 无需手动改 cron：脚本每次登入续期后会读取服务器到期日（写入 `expiry.txt`），并自动把 workflow 的 cron 改写为**到期前一天**每月运行（如到期 16 号 → `30 22 15,16 * *`，15 号续期、16 号为失败重试日）。首次部署后手动触发一次，即完成对齐；之后只在续期日运行

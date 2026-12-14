@@ -2,7 +2,12 @@ name: Katabump Auto Renew
 
 on:
   schedule:
-  - cron: '30 22 */3 * *'  # 每天 UTC 22:30 (北京时间 6:30点) 运行,根据服务到期时间自行修改
+  # 续期日由脚本自动对齐：每次登入续期后读取服务器到期日，
+  # 把下面这行 cron 改写为「到期前一天 + 到期日（重试）」每月运行，
+  # 如到期 16 号 → '30 22 15,16 * *'（UTC 22:30，北京时间次日 6:30）。
+  # 当前的 */3 只是首次引导：手动触发一次读到到期日后即自动改成月度 schedule。
+  # 注意：改写 workflow 文件需要 GH_PAT（见 README），GITHUB_TOKEN 无此权限。
+  - cron: '30 22 */3 * *'
   workflow_dispatch: # 允许手动触发
 
 jobs:
@@ -11,9 +16,13 @@ jobs:
     permissions:
       contents: write
       actions: write
-    
+
     steps:
     - uses: actions/checkout@v6
+      with:
+        # 优先用 GH_PAT：只有它能推送 .github/workflows/ 的改动（自动对齐 cron 靠这个）
+        token: ${{ secrets.GH_PAT || github.token }}
+
     - name: ⚙ 设置 Python
       uses: actions/setup-python@v6
       with:
@@ -43,20 +52,51 @@ jobs:
         xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24" \
           python3 app.py
 
-    # 更新时间到time.txt,避免90天未更新导致工作流暂停
-    - name: 🕒 更新运行时间
+    # 回写运行时间与到期日，并按到期日把 cron 改写到「到期前一天」。
+    # 例：expiry.txt 为 2026-12-16 → cron 改为 '30 22 15,16 * *'
+    # （15 号续期，16 号为失败重试日；续期成功后 16 号那次只会读到新到期日再对齐）
+    - name: 🕒 回写到期日并对齐续期 schedule
+      if: always()
       run: |
         git config user.name "github-actions[bot]"
         git config user.email "github-actions[bot]@users.noreply.github.com"
-        echo "$(TZ=Asia/Shanghai date +'%Y-%m-%d %H:%M:%S')" > time.txt
+        stamp=$(TZ=Asia/Shanghai date +'%Y-%m-%d %H:%M:%S')
+        # 先回写 time.txt / expiry.txt（默认 token 即可推送）
+        echo "$stamp" > time.txt
         git add time.txt
+        if [ -f expiry.txt ]; then
+          git add expiry.txt
+        fi
         if git diff --cached --quiet; then
           echo "No need to commit"
         else
-          git commit -m "⏱️ Auto Update by Github Actions $(TZ=Asia/Shanghai date +'%Y-%m-%d %H:%M:%S')"
+          git commit -m "⏱️ Auto Update by Github Actions $stamp"
           git push origin main
         fi
-        
+        # 再把 cron 改写到「到期前一天」单独推送：
+        # 改 workflow 文件需要 GH_PAT，失败只影响 schedule 对齐，不丢上面的回写
+        if [ -f expiry.txt ]; then
+          dom=$(python3 - <<'PY'
+        import datetime
+        d = datetime.date.fromisoformat(open('expiry.txt').read().strip())
+        if d.day == 1:
+            print('28,1')          # 到期 1 号：上月 28 号续期，1 号重试
+        else:
+            print(f'{d.day - 1},{d.day}')
+        PY
+          )
+          echo "📅 到期日 $(cat expiry.txt)，cron 对齐为每月 $dom 号运行"
+          # 锚定行首匹配 schedule 那行，避免 sed 把自己这行命令也改掉
+          sed -i "s|^\( *- cron: '\)[^']*'|\130 22 $dom * *'|" .github/workflows/renew.yml
+          git add .github/workflows/renew.yml
+          if git diff --cached --quiet; then
+            echo "cron 已对齐，无需改写"
+          else
+            git commit -m "📅 续期 schedule 对齐到期日 $(cat expiry.txt)"
+            git push origin main || echo "⚠️ 推送 yml 失败：改写 workflow 文件需要配置 GH_PAT secret（Contents + Workflows 写权限），见 README"
+          fi
+        fi
+
     - name: 🧹 清理旧的工作流运行记录
       if: always()
       env:
