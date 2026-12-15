@@ -4,10 +4,10 @@ on:
   schedule:
   # 续期日由脚本自动对齐：每次登入续期后读取服务器到期日，
   # 把下面这行 cron 改写为「到期前一天 + 到期日（重试）」每月运行，
-  # 如到期 16 号 → '30 0 15,16 * *'（UTC 00:30，北京时间 8:30）。
+  # 如到期 16 号 → '37 0 15,16 * *'（UTC 00:37，北京时间 8:37）。
   # 当前的 */3 只是首次引导：手动触发一次读到到期日后即自动改成月度 schedule。
   # 注意：改写 workflow 文件需要 GH_PAT（见 README），GITHUB_TOKEN 无此权限。
-  - cron: '30 0 19,20 * *'
+  - cron: '37 0 19,20 * *'
   workflow_dispatch: # 允许手动触发
 
 jobs:
@@ -53,7 +53,7 @@ jobs:
           python3 app.py
 
     # 回写运行时间与到期日，并按到期日把 cron 改写到「到期前一天」。
-    # 例：expiry.txt 为 2026-12-16 → cron 改为 '30 0 15,16 * *'
+    # 例：expiry.txt 为 2026-12-16 → cron 改为 '37 0 15,16 * *'
     # （15 号续期，16 号为失败重试日；续期成功后 16 号那次只会读到新到期日再对齐）
     - name: 🕒 回写到期日并对齐续期 schedule
       if: always()
@@ -85,7 +85,7 @@ jobs:
           )
           echo "📅 到期日 $(cat expiry.txt)，cron 对齐为每月 $dom 号运行"
           # 锚定行首匹配 schedule 那行，避免 sed 把自己这行命令也改掉
-          sed -i "s|^\( *- cron: '\)[^']*'|\130 0 $dom * *'|" .github/workflows/renew.yml
+          sed -i "s|^\( *- cron: '\)[^']*'|\137 0 $dom * *'|" .github/workflows/renew.yml
           git add .github/workflows/renew.yml
           if git diff --cached --quiet; then
             echo "cron 已对齐，无需改写"
