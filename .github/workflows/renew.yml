@@ -7,7 +7,7 @@ on:
   # 如到期 16 号 → '37 0 15,16 * *'（UTC 00:37，北京时间 8:37）。
   # 当前的 */3 只是首次引导：手动触发一次读到到期日后即自动改成月度 schedule。
   # 注意：改写 workflow 文件需要 GH_PAT（见 README），GITHUB_TOKEN 无此权限。
-  - cron: '37 0 19,20 * *'
+  - cron: '37 0 23,24 * *'
   workflow_dispatch: # 允许手动触发
 
 jobs:
