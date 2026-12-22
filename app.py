@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 
 import os
+import sys
 import re
 import time
 import subprocess
@@ -779,6 +780,7 @@ def main():
         else:
             print("\n❌ 登录失败，终止后续续期操作。")
             send_tg_message("❌", "登录失败", "未知")
+            sys.exit(1)
 
 if __name__ == "__main__":
     main()
